@@ -1,0 +1,292 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DOCTOR ME</title>
+<style>
+  *{box-sizing:border-box;font-family:Arial,sans-serif}
+  body{margin:0;background:#f2f5f9;padding:16px}
+  .page{max-width:480px;margin:auto;background:#fff;padding:20px;border-radius:14px}
+  h1,h2{text-align:center}
+  button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:10px;background:#1677ff;color:#fff;font-size:16px;cursor:pointer}
+  .secondary{background:#e8edf3;color:#222}
+  .danger{background:#e53935}
+  .success{background:#2e9e4f}
+  input,select{width:100%;padding:13px;margin-top:8px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+  label{display:block;margin-top:14px;font-weight:bold}
+  .card{padding:14px;border:1px solid #ddd;border-radius:10px;margin-top:10px;cursor:pointer;background:#fbfcfe}
+  .info{text-align:center;color:#555}
+  .row{display:flex;gap:10px}.row button{flex:1}
+  .open{color:#2e9e4f;font-weight:bold}.closed{color:#e53935;font-weight:bold}
+</style>
+</head>
+<body>
+
+<div id="homePage" class="page">
+  <h1>DOCTOR ME</h1>
+  <p class="info">Aap kaun hai?</p>
+  <button onclick="openDoctor()">Doctor</button>
+  <button onclick="openPatient()">Patient</button>
+</div>
+
+<div id="doctorAuthPage" class="page" style="display:none">
+  <h2>Doctor Login</h2>
+  <input id="loginEmail" type="email" placeholder="Email ID">
+  <input id="loginPass" type="password" placeholder="Password">
+  <button onclick="doctorLogin()">Login</button>
+  <button class="secondary" onclick="showPage('doctorRegisterPage')">New Doctor? Register Karo</button>
+  <button class="secondary" onclick="showPage('homePage')">Back</button>
+</div>
+
+<div id="doctorRegisterPage" class="page" style="display:none">
+  <h2>Doctor Register</h2>
+  <input id="regName" placeholder="Doctor ka naam, jaise Dr. Sharma">
+  <input id="regClinic" placeholder="Clinic ka naam">
+  <label>City</label>
+  <select id="regCity"></select>
+  <input id="regCityOther" placeholder="Apna sheher likho" style="display:none">
+  <label>Speciality</label>
+  <select id="regSpec">
+    <option>General Physician</option><option>Dentist</option>
+    <option>Eye Specialist</option><option>Child Specialist</option>
+    <option>Skin Specialist</option><option>Bone Specialist</option>
+    <option>Gynecologist</option><option>ENT</option><option>Other</option>
+  </select>
+  <input id="regEmail" type="email" placeholder="Email ID">
+  <input id="regPass" type="password" placeholder="Password, kam se kam 6 letter">
+  <button onclick="doctorRegister()">Register</button>
+  <button class="secondary" onclick="showPage('doctorAuthPage')">Back</button>
+</div>
+
+<div id="doctorHomePage" class="page" style="display:none">
+  <h2 id="welcomeDoctor"></h2>
+  <p class="info" id="doctorInfo"></p>
+  <label>Shift Start</label><input id="shiftStart" type="time" value="14:00">
+  <label>Shift End</label><input id="shiftEnd" type="time" value="18:00">
+  <label>Ek patient ko kitne minute?</label>
+  <select id="slotDuration">
+    <option value="10">10 minute</option>
+    <option value="15" selected>15 minute</option>
+    <option value="20">20 minute</option>
+    <option value="30">30 minute</option>
+  </select>
+  <button onclick="openShift()">Open Timings for Patients</button>
+  <button class="danger" onclick="closeShift()">Close Shift</button>
+  <p class="info" id="shiftStatus"></p>
+  <button class="secondary" onclick="showDoctorQueue()">View Queue</button>
+  <button class="secondary" onclick="doctorLogout()">Logout</button>
+  <button class="secondary" onclick="showPage('homePage')">Back</button>
+</div>
+
+<div id="doctorQueuePage" class="page" style="display:none">
+  <h2>Patient Queue</h2>
+  <div id="doctorPatientList"></div>
+  <button class="secondary" onclick="showPage('doctorHomePage')">Back</button>
+</div>
+
+<div id="patientPage" class="page" style="display:none">
+  <h2>Doctor Dhundho</h2>
+  <label>Apni City Chuno</label>
+  <select id="patientCity" onchange="loadDoctors()"></select>
+  <input id="searchBox" placeholder="Doctor ka naam ya speciality" oninput="renderDoctors()">
+  <div id="doctorList"></div>
+  <button class="secondary" onclick="showPage('homePage')">Back</button>
+</div>
+
+<div id="patientQueuePage" class="page" style="display:none">
+  <h2 id="pqDoctor"></h2>
+  <p class="info" id="pqInfo"></p>
+  <div id="patientQueueList"></div>
+  <button onclick="showPage('admitPage')">Admit</button>
+  <button class="secondary" onclick="openPatient()">Back</button>
+</div>
+
+<div id="admitPage" class="page" style="display:none">
+  <h2>Your Details</h2>
+  <input id="pName" placeholder="Name">
+  <input id="pAge" type="number" placeholder="Age">
+  <select id="pGender">
+    <option value="">Gender select karo</option>
+    <option>Male</option><option>Female</option><option>Other</option>
+  </select>
+  <button onclick="submitPatient()">Submit</button>
+  <button class="secondary" onclick="showPage('patientQueuePage')">Back</button>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, query, where, onSnapshot, addDoc, deleteDoc, increment, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAVPxoc8aO8hxja4_TZWIfk-cotejJ5gBk",
+  authDomain: "doctor-me-3afd7.firebaseapp.com",
+  projectId: "doctor-me-3afd7",
+  storageBucket: "doctor-me-3afd7.firebasestorage.app",
+  messagingSenderId: "109670808308",
+  appId: "1:109670808308:web:68ab643661af4123cd3ca1",
+  measurementId: "G-X53GYE95RN"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const CITIES = ["Mumbai","Delhi","Pune","Bengaluru","Hyderabad","Chennai","Kolkata","Ahmedabad","Jaipur","Lucknow","Indore","Nagpur","Surat","Patna","Bhopal","Other"];
+let me = null, myData = null, allDoctors = [], selectedDoctor = null, unsubQueue = null, unsubDoctors = null;
+
+const $ = id => document.getElementById(id);
+window.showPage = id => {
+  document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+  $(id).style.display = 'block';
+};
+function fillCities(id, withAll){
+  $(id).innerHTML = (withAll ? '<option value="">Saari City</option>' : '') +
+    CITIES.map(c => `<option>${c}</option>`).join('');
+}
+fillCities('regCity', false);
+fillCities('patientCity', true);
+$('regCity').onchange = () => $('regCityOther').style.display = $('regCity').value === 'Other' ? 'block' : 'none';
+
+function fmt(t){ if(!t) return ''; let [h,m]=t.split(':').map(Number); let a=h>=12?'PM':'AM'; h=h%12||12; return h+':'+String(m).padStart(2,'0')+' '+a; }
+function mins(t){ let [h,m]=t.split(':').map(Number); return h*60+m; }
+function toTime(n){ return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'); }
+function err(e){ alert('Error: ' + e.message); }
+
+/* DOCTOR */
+window.openDoctor = () => me ? showDoctorHome() : showPage('doctorAuthPage');
+
+window.doctorRegister = async () => {
+  try{
+    let city = $('regCity').value === 'Other' ? $('regCityOther').value.trim() : $('regCity').value;
+    if(!$('regName').value.trim() || !city) return alert('Naam aur city bharna zaruri hai');
+    let cred = await createUserWithEmailAndPassword(auth, $('regEmail').value.trim(), $('regPass').value);
+    await setDoc(doc(db,'doctors',cred.user.uid), {
+      name: $('regName').value.trim(), clinic: $('regClinic').value.trim(),
+      city: city, cityLower: city.toLowerCase(), speciality: $('regSpec').value,
+      email: $('regEmail').value.trim(), shiftOpen:false, booked:0, totalSlots:0
+    });
+    alert('Register ho gaya! Ab patient ko tumhara naam dikhega.');
+  }catch(e){ err(e); }
+};
+
+window.doctorLogin = async () => {
+  try{ await signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPass').value); }
+  catch(e){ err(e); }
+};
+window.doctorLogout = async () => { await signOut(auth); showPage('homePage'); };
+
+onAuthStateChanged(auth, async user => {
+  me = user;
+  if(user){
+    let snap = await getDoc(doc(db,'doctors',user.uid));
+    myData = snap.exists() ? snap.data() : null;
+    if(myData) showDoctorHome();
+  } else { myData = null; }
+});
+
+function showDoctorHome(){
+  showPage('doctorHomePage');
+  $('welcomeDoctor').innerText = 'Welcome, ' + myData.name;
+  $('doctorInfo').innerText = myData.clinic + ' | ' + myData.city + ' | ' + myData.speciality;
+  $('shiftStatus').innerText = myData.shiftOpen
+    ? 'Shift open hai: ' + fmt(myData.shiftStart) + ' to ' + fmt(myData.shiftEnd)
+    : 'Shift band hai';
+}
+
+window.openShift = async () => {
+  try{
+    let start=$('shiftStart').value, end=$('shiftEnd').value, dur=parseInt($('slotDuration').value);
+    if(end<=start) return alert('End time start se bada hona chahiye');
+    let total=Math.floor((mins(end)-mins(start))/dur);
+    await updateDoc(doc(db,'doctors',me.uid), {shiftOpen:true, shiftStart:start, shiftEnd:end, duration:dur, totalSlots:total, booked:0});
+    myData={...myData,shiftOpen:true,shiftStart:start,shiftEnd:end,duration:dur,totalSlots:total,booked:0};
+    alert('Shift open! Total '+total+' slots. Ab patient booking kar sakta hai.');
+    showDoctorHome();
+  }catch(e){ err(e); }
+};
+window.closeShift = async () => {
+  await updateDoc(doc(db,'doctors',me.uid), {shiftOpen:false});
+  myData.shiftOpen=false; showDoctorHome();
+};
+
+window.showDoctorQueue = () => {
+  showPage('doctorQueuePage');
+  if(unsubQueue) unsubQueue();
+  unsubQueue = onSnapshot(collection(db,'doctors',me.uid,'queue'), snap => {
+    let list = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.token-b.token);
+    $('doctorPatientList').innerHTML = list.length===0
+      ? '<p class="info">Abhi koi patient nahi hai</p>'
+      : list.map((p,i)=>`<div class="card"><b>${i+1}. ${p.name}</b> | ${p.gender} | Age ${p.age} | ${p.slot}
+          <div class="row"><button class="danger" onclick="removePatient('${p.id}')">Skip</button>
+          <button class="success" onclick="removePatient('${p.id}')">Done</button></div></div>`).join('');
+  });
+};
+window.removePatient = async id => { await deleteDoc(doc(db,'doctors',me.uid,'queue',id)); };
+
+/* PATIENT */
+window.openPatient = () => { showPage('patientPage'); loadDoctors(); };
+
+window.loadDoctors = () => {
+  if(unsubDoctors) unsubDoctors();
+  let city = $('patientCity').value;
+  let q = city && city!=='Other'
+    ? query(collection(db,'doctors'), where('city','==',city))
+    : collection(db,'doctors');
+  unsubDoctors = onSnapshot(q, snap => {
+    allDoctors = snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderDoctors();
+  }, err);
+};
+
+window.renderDoctors = () => {
+  let s = $('searchBox').value.toLowerCase();
+  let list = allDoctors
+    .filter(d => (d.name+' '+d.speciality+' '+d.clinic).toLowerCase().includes(s))
+    .sort((a,b)=>(b.shiftOpen?1:0)-(a.shiftOpen?1:0));
+  $('doctorList').innerHTML = list.length===0
+    ? '<p class="info">Is city me abhi koi doctor register nahi hai</p>'
+    : list.map(d=>`<div class="card" onclick="selectDoctor('${d.id}')">
+        <b>${d.name}</b><br>${d.clinic} | ${d.city}<br>${d.speciality}<br>
+        ${d.shiftOpen ? `<span class="open">Open: ${fmt(d.shiftStart)} to ${fmt(d.shiftEnd)}</span>`
+                      : '<span class="closed">Shift band hai</span>'}
+      </div>`).join('');
+};
+
+window.selectDoctor = id => {
+  selectedDoctor = allDoctors.find(d=>d.id===id);
+  showPage('patientQueuePage');
+  $('pqDoctor').innerText = selectedDoctor.name;
+  $('pqInfo').innerText = selectedDoctor.clinic+' | '+selectedDoctor.city+
+    (selectedDoctor.shiftOpen ? ' | '+fmt(selectedDoctor.shiftStart)+' to '+fmt(selectedDoctor.shiftEnd) : ' | Shift band hai');
+  if(unsubQueue) unsubQueue();
+  unsubQueue = onSnapshot(collection(db,'doctors',id,'queue'), snap => {
+    let list = snap.docs.map(d=>d.data()).sort((a,b)=>a.token-b.token);
+    $('patientQueueList').innerHTML = list.length===0
+      ? '<p class="info">Queue khali hai, aap pehle patient honge</p>'
+      : list.map((p,i)=>`<div class="card"><b>${i+1}. ${p.name}</b> | ${p.gender} | Age ${p.age} | ${p.slot}</div>`).join('');
+  });
+};
+
+window.submitPatient = async () => {
+  try{
+    if(!selectedDoctor.shiftOpen) return alert('Doctor ki shift band hai');
+    let name=$('pName').value.trim(), age=$('pAge').value.trim(), gender=$('pGender').value;
+    if(!name||!age||!gender) return alert('Name, age aur gender teeno bharo');
+    let snap = await getDoc(doc(db,'doctors',selectedDoctor.id));
+    let d = snap.data();
+    if(d.booked>=d.totalSlots) return alert('Sorry, saare slots bhar gaye');
+    let slot = fmt(toTime(mins(d.shiftStart)+d.booked*d.duration));
+    await addDoc(collection(db,'doctors',selectedDoctor.id,'queue'),
+      {name,age,gender,slot,token:d.booked+1,createdAt:serverTimestamp()});
+    await updateDoc(doc(db,'doctors',selectedDoctor.id), {booked:increment(1)});
+    alert('Booked! Token '+(d.booked+1)+' | Your time: '+slot);
+    showPage('patientQueuePage');
+  }catch(e){ err(e); }
+};
+</script>
+</body>
+</html>
