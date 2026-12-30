@@ -325,5 +325,384 @@ window.submitRating=async n=>{try{
   $('rateBox').innerHTML='<p class="info">Thank you for rating '+n+' stars.</p>';
 }catch(e){err(e);}};
 </script>
+<!-- DOCTOR ME TODAY FEATURES START -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+#dmApp{font-family:Arial,sans-serif;max-width:520px;margin:20px auto;padding:16px;color:#123}
+#dmApp .card{background:#fff;border:1px solid #dbeafe;border-radius:18px;padding:20px;box-shadow:0 10px 30px rgba(2,90,180,.12)}
+#dmApp .head{background:linear-gradient(135deg,#075eaa,#00a6a6);color:#fff;border-radius:16px;padding:20px;text-align:center;margin-bottom:16px}
+#dmApp .head h2{margin:0;font-size:30px}
+#dmApp label{display:block;font-weight:700;margin:12px 0 5px;color:#075eaa}
+#dmApp input,#dmApp select,#dmApp textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid #bfdbfe;border-radius:10px;font-size:15px}
+#dmApp input:disabled{background:#eef6ff;color:#64748b}
+#dmApp button{width:100%;padding:13px;border:0;border-radius:11px;background:#075eaa;color:#fff;font-weight:700;font-size:16px;margin-top:14px;cursor:pointer}
+#dmApp .green{background:#059669}#dmApp .red{background:#dc2626}
+#dmApp .light{background:#e0f2fe;color:#075eaa}
+#dmApp .row{display:flex;gap:10px}#dmApp .row button{flex:1}
+#dmApp .msg{padding:12px;border-radius:10px;margin-top:14px;font-weight:700}
+#dmApp .ok{background:#dcfce7;color:#166534}
+#dmApp .err{background:#fee2e2;color:#991b1b}
+#dmApp .info{background:#fef9c3;color:#854d0e}
+#dmApp .appt{border:1px solid #dbeafe;border-radius:12px;padding:12px;margin-top:10px;background:#f8fbff}
+#dmMenuBtn{position:fixed;top:14px;left:14px;z-index:9999;width:48px;height:48px;border:0;border-radius:14px;background:#075eaa;color:#fff;font-size:24px;cursor:pointer}
+#dmDrawer{position:fixed;top:0;left:-300px;width:270px;height:100%;background:#fff;z-index:10000;box-shadow:4px 0 25px rgba(0,0,0,.2);transition:.25s;padding:20px;box-sizing:border-box;font-family:Arial,sans-serif}
+#dmDrawer.open{left:0}
+#dmDrawer button{width:100%;text-align:left;padding:13px;margin-top:10px;border:0;border-radius:10px;background:#eef6ff;color:#075eaa;font-weight:700;cursor:pointer}
+#dmQr{display:flex;justify-content:center;margin:16px 0}
+</style>
+
+<button id="dmMenuBtn" onclick="dmToggleDrawer()">☰</button>
+<div id="dmDrawer">
+  <h3 id="dmDrawerName" style="color:#075eaa">DOCTOR ME</h3>
+  <div id="dmDrawerSub" style="color:#64748b">Welcome</div>
+  <button onclick="dmDashboard()">Dashboard</button>
+  <button onclick="dmProfile()">My Profile</button>
+  <button onclick="dmEditProfile()">Edit Profile</button>
+  <button onclick="dmQR()">My QR Code</button>
+  <button onclick="dmPatientBooking()">Patient Booking</button>
+  <button onclick="dmLogout()">Logout</button>
+  <button onclick="dmToggleDrawer()">Close Menu</button>
+</div>
+<div id="dmApp"></div>
+
+<script>
+const dmDoctors=()=>JSON.parse(localStorage.getItem("doctorme_doctors")||"[]");
+const dmSaveDoctors=d=>localStorage.setItem("doctorme_doctors",JSON.stringify(d));
+const dmAppts=()=>JSON.parse(localStorage.getItem("doctorme_appointments")||"[]");
+const dmSaveAppts=a=>localStorage.setItem("doctorme_appointments",JSON.stringify(a));
+const dmSession=()=>localStorage.getItem("doctorme_doctor_phone")||"";
+const dmEl=id=>document.getElementById(id);
+const dmVal=id=>dmEl(id).value.trim();
+
+function dmPhone(p){p=p.replace(/\D/g,"");if(p.length===12&&p.startsWith("91"))p=p.slice(2);return p;}
+function dmSlug(name,id){return "dr-"+name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+id.toLowerCase();}
+function dmDoctor(){return dmDoctors().find(d=>d.phone===dmSession())||null;}
+function dmClose(){dmEl("dmDrawer").classList.remove("open");}
+function dmToggleDrawer(){
+  const d=dmDoctor();
+  dmEl("dmDrawerName").innerText=d?"Dr. "+d.name:"DOCTOR ME";
+  dmEl("dmDrawerSub").innerText=d?d.specialization:"Doctor Login Required";
+  dmEl("dmDrawer").classList.toggle("open");
+}
+function dmHead(title,sub){
+  return `<div class="head"><h2>DOCTOR ME</h2><p>${sub}</p></div><h3 style="color:#075eaa">${title}</h3>`;
+}
+function dmMsg(t,type="ok"){return `<div class="msg ${type}">${t}</div>`;}
+
+function dmHome(message=""){
+  dmClose();
+  if(dmDoctor()){dmDashboard();return;}
+  dmEl("dmApp").innerHTML=`<div class="card">
+    ${dmHead("Welcome","Book Smart. Consult Easy.")}
+    ${message}
+    <button onclick="dmRegisterPage()">I am a Doctor - Register</button>
+    <button class="light" onclick="dmLoginPage()">I am a Doctor - Login</button>
+    <button class="green" onclick="dmPatientBooking()">I am a Patient - Book Appointment</button>
+  </div>`;
+}
+
+function dmRegisterPage(){
+  dmClose();
+  dmEl("dmApp").innerHTML=`<div class="card">
+    ${dmHead("Doctor Registration","Create your DOCTOR ME profile")}
+    <label>Full Name</label><input id="dmName">
+    <label>Phone Number</label><input id="dmPhone" type="tel">
+    <label>Email</label><input id="dmEmail" type="email">
+    <label>Doctor ID / Medical Registration Number</label><input id="dmDoctorId">
+    <label>Specialization</label><input id="dmSpecialization">
+    <label>Qualification</label><input id="dmQualification" placeholder="MBBS / BDS / MD">
+    <label>Experience in Years</label><input id="dmExperience" type="number">
+    <label>Clinic Name</label><input id="dmClinic">
+    <label>Clinic Address</label><textarea id="dmAddress"></textarea>
+    <label>Consultation Fees</label><input id="dmFees" type="number">
+    <label>Daily Timing</label><input id="dmTiming" value="10 AM - 2 PM, 4 PM - 8 PM">
+    <label>Weekly Holiday</label>
+    <select id="dmHoliday">
+      <option>Sunday</option><option>Monday</option><option>Tuesday</option>
+      <option>Wednesday</option><option>Thursday</option><option>Friday</option>
+      <option>Saturday</option><option>No Holiday</option>
+    </select>
+    <div id="dmFormMsg"></div>
+    <button onclick="dmRegister()">Register and Generate My QR Code</button>
+    <button class="light" onclick="dmHome()">Back</button>
+  </div>`;
+}
+
+function dmRegister(){
+  const doctors=dmDoctors();
+  const phone=dmPhone(dmVal("dmPhone"));
+  const d={
+    name:dmVal("dmName"),phone:phone,email:dmVal("dmEmail"),
+    doctorId:dmVal("dmDoctorId"),specialization:dmVal("dmSpecialization"),
+    qualification:dmVal("dmQualification"),experience:dmVal("dmExperience"),
+    clinicName:dmVal("dmClinic"),address:dmVal("dmAddress"),
+    fees:dmVal("dmFees"),timing:dmVal("dmTiming"),
+    holiday:dmVal("dmHoliday"),clinicOpenToday:true
+  };
+  if(!d.name||phone.length!==10||!d.email||!d.doctorId||!d.specialization){
+    dmEl("dmFormMsg").innerHTML=dmMsg("Please fill Name, correct 10 digit Phone, Email, Doctor ID and Specialization.","err");
+    return;
+  }
+  if(doctors.some(x=>x.phone===phone)){
+    dmEl("dmFormMsg").innerHTML=dmMsg("A doctor is already registered with this phone number. Please login.","err");
+    return;
+  }
+  d.slug=dmSlug(d.name,d.doctorId);
+  doctors.push(d);dmSaveDoctors(doctors);
+  localStorage.setItem("doctorme_doctor_phone",phone);
+  dmQR("Registration successful. This is your unique QR code.");
+}
+
+function dmLoginPage(){
+  dmClose();
+  dmEl("dmApp").innerHTML=`<div class="card">
+    ${dmHead("Doctor Login","Welcome back")}
+    <label>Phone Number</label><input id="dmLoginPhone" type="tel">
+    <div id="dmFormMsg"></div>
+    <button onclick="dmLogin()">Login</button>
+    <button class="light" onclick="dmHome()">Back</button>
+  </div>`;
+}
+
+function dmLogin(){
+  const phone=dmPhone(dmVal("dmLoginPhone"));
+  if(!dmDoctors().some(d=>d.phone===phone)){
+    dmEl("dmFormMsg").innerHTML=dmMsg("No doctor is registered with this number. Please register first.","err");
+    return;
+  }
+  localStorage.setItem("doctorme_doctor_phone",phone);
+  dmDashboard();
+}
+
+function dmLogout(){
+  localStorage.removeItem("doctorme_doctor_phone");
+  dmHome(dmMsg("You have been logged out successfully."));
+}
+
+function dmDashboard(){
+  dmClose();
+  const d=dmDoctor();
+  if(!d){dmLoginPage();return;}
+  const list=dmAppts().filter(a=>a.doctorSlug===d.slug);
+  const pending=list.filter(a=>a.status==="pending").length;
+  const completed=list.filter(a=>a.status==="completed").length;
+
+  dmEl("dmApp").innerHTML=`<div class="card">
+    ${dmHead("Dashboard","Welcome, Dr. "+d.name)}
+    <p><b>Total:</b> ${list.length} &nbsp; <b>Pending:</b> ${pending} &nbsp; <b>Completed:</b> ${completed}</p>
+    <p><b>Timing:</b> ${d.timing}<br><b>Weekly Holiday:</b> ${d.holiday}</p>
+    <p><b>Clinic Today:</b> ${d.clinicOpenToday?'<b style="color:#059669">OPEN</b>':'<b style="color:#dc2626">CLOSED</b>'}</p>
+    <button class="${d.clinicOpenToday?"red":"green"}" onclick="dmToggleClinic()">
+      ${d.clinicOpenToday?"Close Clinic for Today":"Open Clinic for Today"}
+    </button>
+    <button class="light" onclick="dmQR()">My QR Code</button>
+    <h3 style="color:#075eaa">Appointments</h3>
+    ${list.length?list.map(a=>`
+      <div class="appt">
+        <b>${a.patientName}</b> - ${a.status.toUpperCase()}<br>
+        ${a.date} at ${a.timeSlot}<br>Phone: ${a.patientPhone}
+        ${a.status==="pending"?`
+        <div class="row">
+          <button class="green" onclick="dmUpdateAppt(${a.id},'completed')">Complete</button>
+          <button class="red" onclick="dmUpdateAppt(${a.id},'cancelled')">Cancel</button>
+        </div>`:""}
+      </div>`).join(""):dmMsg("No appointments yet.","info")}
+  </div>`;
+}
+
+function dmToggleClinic(){
+  const doctors=dmDoctors();
+  const d=doctors.find(x=>x.phone===dmSession());
+  d.clinicOpenToday=!d.clinicOpenToday;
+  dmSaveDoctors(doctors);dmDashboard();
+}
+
+function dmUpdateAppt(id,status){
+  const list=dmAppts();
+  const a=list.find(x=>x.id===id);
+  if(a)a.status=status;
+  dmSaveAppts(list);dmDashboard();
+}
+
+function dmProfile(){
+  dmClose();
+  const d=dmDoctor();
+  if(!d){dmLoginPage();return;}
+  dmEl("dmApp").innerHTML=`<div class="card">
+    ${dmHead("My Profile",d.specialization)}
+    <p><b>Name:</b> Dr. ${d.name}</p>
+    <p><b>Phone:</b> ${d.phone}</p>
+    <p><b>Email:</b> ${d.email}</p>
+    <p><b>Doctor ID:</b> ${d.doctorId}</p>
+    <p><b>Qualification:</b> ${d.qualification}</p>
+    <p><b>Experience:</b> ${d.experience} years</p>
+    <p><b>Clinic:</b> ${d.clinicName}</p>
+    <p><b>Address:</b> ${d.address}</p>
+    <p><b>Fees:</b> Rs.${d.fees} (pay at clinic)</p>
+    <p><b>Timing:</b> ${d.timing}</p>
+    <p><b>Weekly Holiday:</b> ${d.holiday}</p>
+    <button onclick="dmEditProfile()">Edit Profile</button>
+    <button class="light" onclick="dmDashboard()">Back to Dashboard</button>
+  </div>`;
+}
+
+function dmEditProfile(){
+  dmClose();
+  const d=dmDoctor();
+  if(!d){dmLoginPage();return;}
+  dmEl("dmApp").innerHTML=`<div class="card">
+    ${dmHead("Edit Profile","Phone, Email and Doctor ID are locked")}
+    <label>Full Name</label><input id="dmName" value="${d.name}">
+    <label>Phone Number</label><input value="${d.phone}" disabled>
+    <label>Email</label><input value="${d.email}" disabled>
+    <label>Doctor ID</label><input value="${d.doctorId}" disabled>
+    <label>Specialization</label><input id="dmSpecialization" value="${d.specialization}">
+    <label>Qualification</label><input id="dmQualification" value="${d.qualification}">
+    <label>Experience in Years</label><input id="dmExperience" type="number" value="${d.experience}">
+    <label>Clinic Name</label><input id="dmClinic" value="${d.clinicName}">
+    <label>Clinic Address</label><textarea id="dmAddress">${d.address}</textarea>
+    <label>Consultation Fees</label><input id="dmFees" type="number" value="${d.fees}">
+    <label>Daily Timing</label><input id="dmTiming" value="${d.timing}">
+    <label>Weekly Holiday</label><input id="dmHoliday" value="${d.holiday}">
+    <button class="green" onclick="dmSaveProfile()">Save Profile</button>
+    <button class="light" onclick="dmProfile()">Back</button>
+  </div>`;
+}
+
+function dmSaveProfile(){
+  const doctors=dmDoctors();
+  const d=doctors.find(x=>x.phone===dmSession());
+  d.name=dmVal("dmName");
+  d.specialization=dmVal("dmSpecialization");
+  d.qualification=dmVal("dmQualification");
+  d.experience=dmVal("dmExperience");
+  d.clinicName=dmVal("dmClinic");
+  d.address=dmVal("dmAddress");
+  d.fees=dmVal("dmFees");
+  d.timing=dmVal("dmTiming");
+  d.holiday=dmVal("dmHoliday");
+  dmSaveDoctors(doctors);dmProfile();
+}
+
+function dmBookingLink(d){
+  return location.origin+location.pathname+"?doctor="+d.slug;
+}
+
+function dmQR(message=""){
+  dmClose();
+  const d=dmDoctor();
+  if(!d){dmLoginPage();return;}
+  const link=dmBookingLink(d);
+  dmEl("dmApp").innerHTML=`<div class="card" style="text-align:center">
+    ${dmHead("My QR Code","Place this outside your clinic")}
+    ${message?dmMsg(message):""}
+    <div id="dmQr"></div>
+    <h3>Dr. ${d.name}</h3>
+    <p>${d.specialization}<br>${d.clinicName}</p>
+    <p style="word-break:break-all;color:#075eaa;font-weight:700">${link}</p>
+    <button onclick="window.print()">Print QR Code</button>
+    <button class="light" onclick="dmDashboard()">Back to Dashboard</button>
+  </div>`;
+  new QRCode(dmEl("dmQr"),{text:link,width:220,height:220});
+}
+
+function dmPatientBooking(slugFromQR=""){
+  dmClose();
+  const doctors=dmDoctors();
+  const selected=slugFromQR||new URLSearchParams(location.search).get("doctor")||"";
+  if(!doctors.length){
+    dmEl("dmApp").innerHTML=`<div class="card">
+      ${dmHead("Book Appointment","Patient Booking")}
+      ${dmMsg("No doctor is registered yet on this device.","info")}
+      <button class="light" onclick="dmHome()">Back</button>
+    </div>`;
+    return;
+  }
+  dmEl("dmApp").innerHTML=`<div class="card">
+    ${dmHead("Book Appointment","Scan, select time and book")}
+    <label>Select Doctor</label>
+    <select id="dmBookDoctor" onchange="dmDoctorInfo()">
+      ${doctors.map(d=>`<option value="${d.slug}" ${d.slug===selected?"selected":""}>Dr. ${d.name} - ${d.specialization}</option>`).join("")}
+    </select>
+    <div id="dmDoctorInfo"></div>
+    <label>Date</label><input id="dmBookDate" type="date">
+    <label>Time Slot</label><input id="dmBookTime" type="time">
+    <label>Patient Name</label><input id="dmPatientName">
+    <label>Patient Phone Number</label><input id="dmPatientPhone" type="tel">
+    <div id="dmFormMsg"></div>
+    <button class="green" onclick="dmBook()">Book Appointment</button>
+    <button class="light" onclick="dmHome()">Back</button>
+  </div>`;
+  dmDoctorInfo();
+}
+
+function dmDoctorInfo(){
+  const d=dmDoctors().find(x=>x.slug===dmVal("dmBookDoctor"));
+  if(!d)return;
+  dmEl("dmDoctorInfo").innerHTML=`<div class="appt">
+    <b>Dr. ${d.name}</b> - ${d.specialization}<br>
+    ${d.clinicName}<br>${d.address}<br>
+    <b>Timing:</b> ${d.timing}<br>
+    <b>Weekly Holiday:</b> ${d.holiday}<br>
+    <b>Fees:</b> Rs.${d.fees} (pay at clinic)<br>
+    <b>Today:</b> ${d.clinicOpenToday?'<b style="color:#059669">OPEN</b>':'<b style="color:#dc2626">CLOSED</b>'}
+  </div>`;
+}
+
+function dmBook(){
+  const slug=dmVal("dmBookDoctor");
+  const doctor=dmDoctors().find(d=>d.slug===slug);
+  const date=dmVal("dmBookDate");
+  const timeSlot=dmVal("dmBookTime");
+  const patientName=dmVal("dmPatientName");
+  const patientPhone=dmPhone(dmVal("dmPatientPhone"));
+  const list=dmAppts();
+
+  if(!doctor.clinicOpenToday){
+    dmEl("dmFormMsg").innerHTML=dmMsg("Sorry, the doctor is on leave today.","err");return;
+  }
+  if(!date||!timeSlot||!patientName||patientPhone.length!==10){
+    dmEl("dmFormMsg").innerHTML=dmMsg("Please fill Date, Time, Patient Name and correct 10 digit Phone Number.","err");return;
+  }
+  const dayName=new Date(date+"T00:00:00").toLocaleDateString("en-US",{weekday:"long"});
+  if(doctor.holiday===dayName){
+    dmEl("dmFormMsg").innerHTML=dmMsg("Sorry, "+dayName+" is the doctor's weekly holiday.","err");return;
+  }
+  const active=list.find(a=>a.patientPhone===patientPhone&&a.status==="pending");
+  if(active){
+    const ad=dmDoctors().find(d=>d.slug===active.doctorSlug);
+    dmEl("dmFormMsg").innerHTML=dmMsg(
+      "Booking failed. This phone number already has an active appointment with Dr. "+
+      (ad?ad.name:"")+" on "+active.date+" at "+active.timeSlot+
+      ". Please complete or cancel it first.","err");
+    return;
+  }
+  if(list.some(a=>a.doctorSlug===slug&&a.date===date&&a.timeSlot===timeSlot&&a.status==="pending")){
+    dmEl("dmFormMsg").innerHTML=dmMsg("This time slot is already booked. Please choose another time.","err");return;
+  }
+
+  list.push({id:Date.now(),doctorSlug:slug,patientName,patientPhone,date,timeSlot,status:"pending"});
+  dmSaveAppts(list);
+
+  dmEl("dmApp").innerHTML=`<div class="card">
+    ${dmHead("Booking Confirmed","Your appointment is booked")}
+    ${dmMsg("Appointment booked successfully!")}
+    <p><b>Patient:</b> ${patientName}</p>
+    <p><b>Doctor:</b> Dr. ${doctor.name}</p>
+    <p><b>Clinic:</b> ${doctor.clinicName}</p>
+    <p><b>Date:</b> ${date}</p>
+    <p><b>Time:</b> ${timeSlot}</p>
+    <p><b>Fees:</b> Rs.${doctor.fees} (pay at clinic)</p>
+    <button class="light" onclick="dmHome()">Done</button>
+  </div>`;
+}
+
+window.addEventListener("load",function(){
+  const slug=new URLSearchParams(location.search).get("doctor");
+  if(slug)dmPatientBooking(slug);
+  else dmHome();
+});
+</script>
+<!-- DOCTOR ME TODAY FEATURES END -->
 </body>
 </html>
